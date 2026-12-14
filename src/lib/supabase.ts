@@ -1,26 +1,32 @@
-import { createClient } from '@supabase/supabase-js';
+﻿import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const EXPECTED_PROJECT_REF = 'vdozxldvlhxqisuvfvhb';
+export const EXPECTED_PROJECT_REF = 'vdozxldvlhxqisuvfvhb';
+export const SUPABASE_PROJECT_REF = EXPECTED_PROJECT_REF;
 
 const rawUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+const rawAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
-// Normalize URL in case /rest/v1/ was accidentally appended
-const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+export const supabaseUrl = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+export const supabaseAnonKey = rawAnonKey;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    '[H2H Config Error] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env'
-  );
-}
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+    supabaseAnonKey &&
+    !supabaseAnonKey.includes('your_supabase_') &&
+    supabaseUrl.includes(EXPECTED_PROJECT_REF)
+);
 
-if (!supabaseUrl.includes(EXPECTED_PROJECT_REF)) {
-  throw new Error(
-    `[H2H Config Error] Supabase URL mismatch. Expected project "${EXPECTED_PROJECT_REF}", got "${supabaseUrl}".`
-  );
-}
+export const supabaseConfigError: string | null =
+  !supabaseUrl || !supabaseAnonKey
+    ? 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in your .env or Vercel Environment Variables.'
+    : !supabaseUrl.includes(EXPECTED_PROJECT_REF)
+      ? 'Supabase URL mismatch: expected project "' + EXPECTED_PROJECT_REF + '", received "' + supabaseUrl + '".'
+      : null;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+const safeClientUrl = supabaseUrl || 'https://' + EXPECTED_PROJECT_REF + '.supabase.co';
+const safeClientKey = supabaseAnonKey || 'missing-anon-key';
+
+export const supabase: SupabaseClient = createClient(safeClientUrl, safeClientKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -32,5 +38,3 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     },
   },
 });
-
-export const SUPABASE_PROJECT_REF = EXPECTED_PROJECT_REF;
