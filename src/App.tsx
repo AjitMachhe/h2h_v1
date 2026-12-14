@@ -6,6 +6,7 @@ import { TenantProvider, useTenant } from '@/context/TenantContext';
 import { isSupabaseConfigured, supabaseConfigError } from '@/lib/supabase';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthPage } from '@/pages/auth/AuthPages';
+import { SuperAdminPage } from '@/pages/super-admin/SuperAdminPage';
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -22,14 +23,47 @@ const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children
   return <>{children}</>;
 };
 
+const ProtectedSuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading, isSuperAdmin } = useAuth();
+  const { platformSettings, loading: tenantLoading } = useTenant();
+
+  if (loading || tenantLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Verifying Super Admin Credentials...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const configuredEmail = (
+    (platformSettings as { super_admin_email?: string | null } | null)?.super_admin_email ??
+    'admin1@gmail.com'
+  )
+    .trim()
+    .toLowerCase();
+
+  const isEmailAuthorized =
+    Boolean(user.email) && user.email!.trim().toLowerCase() === configuredEmail;
+
+  if (!isSuperAdmin && !isEmailAuthorized) {
+    return <Navigate to="/admin/profile" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 const AdminOverviewReadyCard: React.FC = () => {
   const { activeOrg, activeOutlet, activeOutletSettings, planEvaluation } = useTenant();
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
       <div className="flex items-center gap-2.5 text-emerald-700">
         <CheckCircle2 className="h-5 w-5" />
         <h1 className="text-xl font-bold text-slate-900">
-          Phase 2 Workspace Active — {activeOrg?.brand_name ?? 'Restaurant'}
+          Workspace Active — {activeOrg?.brand_name ?? 'Restaurant'}
         </h1>
       </div>
       <p className="text-sm text-slate-600">
@@ -45,7 +79,7 @@ const ModulePlaceholder: React.FC<{ title: string }> = ({ title }) => (
   <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-2xs">
     <h1 className="text-xl font-bold text-slate-900">{title}</h1>
     <p className="mt-1 text-sm text-slate-500">
-      Ready for Phase 3 implementation.
+      Queued for upcoming build phase.
     </p>
   </div>
 );
@@ -73,6 +107,16 @@ export const App: React.FC = () => {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<AuthPage initialMode="login" />} />
             <Route path="/register" element={<AuthPage initialMode="register" />} />
+
+            <Route
+              path="/super-admin"
+              element={
+                <ProtectedSuperAdminRoute>
+                  <SuperAdminPage />
+                </ProtectedSuperAdminRoute>
+              }
+            />
+
             <Route
               path="/admin"
               element={
@@ -96,6 +140,7 @@ export const App: React.FC = () => {
               <Route path="reports" element={<ModulePlaceholder title="Sales & Reports" />} />
               <Route path="subscription" element={<ModulePlaceholder title="Plan & Billing" />} />
             </Route>
+
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </TenantProvider>
