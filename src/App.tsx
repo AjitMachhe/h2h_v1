@@ -1,12 +1,13 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { TenantProvider, useTenant } from '@/context/TenantContext';
 import { isSupabaseConfigured, supabaseConfigError } from '@/lib/supabase';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthPage } from '@/pages/auth/AuthPages';
 import { SuperAdminPage } from '@/pages/super-admin/SuperAdminPage';
+import { RestaurantProfilePage } from '@/pages/admin/RestaurantProfilePage';
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -54,25 +55,6 @@ const ProtectedSuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ chi
   }
 
   return <>{children}</>;
-};
-
-const AdminOverviewReadyCard: React.FC = () => {
-  const { activeOrg, activeOutlet, activeOutletSettings, planEvaluation } = useTenant();
-  return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-      <div className="flex items-center gap-2.5 text-emerald-700">
-        <CheckCircle2 className="h-5 w-5" />
-        <h1 className="text-xl font-bold text-slate-900">
-          Workspace Active — {activeOrg?.brand_name ?? 'Restaurant'}
-        </h1>
-      </div>
-      <p className="text-sm text-slate-600">
-        Outlet <strong>{activeOutlet?.name}</strong> is provisioned on the{' '}
-        <strong>{planEvaluation.planName}</strong> plan with a default{' '}
-        <strong>{activeOutletSettings?.max_delivery_radius_km ?? 8} km</strong> delivery radius.
-      </p>
-    </div>
-  );
 };
 
 const ModulePlaceholder: React.FC<{ title: string }> = ({ title }) => (
@@ -126,7 +108,7 @@ export const App: React.FC = () => {
               }
             >
               <Route index element={<Navigate to="/admin/profile" replace />} />
-              <Route path="profile" element={<AdminOverviewReadyCard />} />
+              <Route path="profile" element={<RestaurantProfilePage />} />
               <Route path="settings" element={<ModulePlaceholder title="Delivery & Zones" />} />
               <Route path="menu" element={<ModulePlaceholder title="Menu Builder" />} />
               <Route path="orders" element={<ModulePlaceholder title="Live Orders" />} />

@@ -1,0 +1,1064 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Save,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+  MapPin,
+  FileText,
+  Leaf,
+  Globe,
+  Code2,
+  Copy,
+  Check,
+  Share2,
+  Gift,
+  Plus,
+  X,
+  ExternalLink,
+  Store,
+} from 'lucide-react';
+import { useTenant } from '@/context/TenantContext';
+import { useAuth } from '@/context/AuthContext';
+import { supabase } from '@/lib/supabase';
+import { FeatureGate } from '@/components/FeatureGate';
+import { DeliveryZoneMap } from '@/components/DeliveryZoneMap';
+
+export const RestaurantProfilePage: React.FC = () => {
+  const { isSuperAdmin, primaryRole } = useAuth();
+  const {
+    activeOrg,
+    outlets,
+    activeOutlet,
+    activeOutletSettings,
+    planEvaluation,
+    selectOutlet,
+    refreshTenantData,
+    loading,
+  } = useTenant();
+
+  // Brand (Organization) fields
+  const [brandName, setBrandName] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+
+  // Outlet (Branch) fields
+  const [outletName, setOutletName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [whatsappPhone, setWhatsappPhone] = useState('');
+  const [description, setDescription] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [fssaiNumber, setFssaiNumber] = useState('');
+  const [isPureVeg, setIsPureVeg] = useState(false);
+  const [isMarketplaceListed, setIsMarketplaceListed] = useState(false);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [defaultRadiusKm, setDefaultRadiusKm] = useState<number>(8);
+
+  // Enterprise Add Branch Modal
+  const [showAddBranchModal, setShowAddBranchModal] = useState(false);
+  const [newBranchName, setNewBranchName] = useState('');
+  const [newBranchCity, setNewBranchCity] = useState('');
+  const [creatingBranch, setCreatingBranch] = useState(false);
+  const [branchError, setBranchError] = useState<string | null>(null);
+
+  // Embed Widget & Smart-Links copy state
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Brand Affiliate & Loyalty Program Configurator (loyalty_programs)
+  const [loyaltyProgramId, setLoyaltyProgramId] = useState<string | null>(null);
+  const [affiliateEnabled, setAffiliateEnabled] = useState(true);
+  const [rewardType, setRewardType] = useState<'percentage' | 'flat'>('percentage');
+  const [rewardValue, setRewardValue] = useState<number>(5);
+  const [isRecurring, setIsRecurring] = useState<boolean>(true);
+  const [maxWalletRedeemPct, setMaxWalletRedeemPct] = useState<number>(20);
+  const [savingAffiliate, setSavingAffiliate] = useState(false);
+  const [affiliateFeedback, setAffiliateFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const effectiveRole = primaryRole ?? 'hq_owner';
+  const canAddMoreOutlets =
+    !planEvaluation.hasReachedOutletLimit &&
+    (isSuperAdmin || effectiveRole === 'hq_owner' || effectiveRole === 'area_manager');
+
+  useEffect(() => {
+    if (activeOrg) {
+      setBrandName(activeOrg.brand_name ?? '');
+      setLogoUrl(activeOrg.logo_url ?? '');
+    }
+    if (activeOutlet) {
+      setOutletName(activeOutlet.name ?? '');
+      setSlug(activeOutlet.slug ?? '');
+      setEmail(activeOutlet.email ?? '');
+      setPhone(activeOutlet.phone ?? '');
+      setWhatsappPhone(activeOutlet.whatsapp_phone ?? '');
+      setDescription(activeOutlet.description ?? '');
+      setAddress(activeOutlet.address ?? '');
+      setCity(activeOutlet.city ?? '');
+      setStateName(activeOutlet.state ?? '');
+      setPincode(activeOutlet.pincode ?? '');
+      setGstin(activeOutlet.gstin ?? '');
+      setFssaiNumber(activeOutlet.fssai_number ?? '');
+      setIsPureVeg(Boolean(activeOutlet.is_pure_veg));
+      setIsMarketplaceListed(Boolean(activeOutlet.is_marketplace_listed));
+      setCoverUrl(activeOutlet.cover_url ?? '');
+      setLatitude(activeOutlet.latitude !== null ? Number(activeOutlet.latitude) : null);
+      setLongitude(activeOutlet.longitude !== null ? Number(activeOutlet.longitude) : null);
+    }
+    if (activeOutletSettings) {
+      setDefaultRadiusKm(Number(activeOutletSettings.max_delivery_radius_km) || 8);
+    }
+  }, [activeOrg, activeOutlet, activeOutletSettings]);
+
+  // Load Brand-Isolated Affiliate & Loyalty Program settings
+  useEffect(() => {
+    const loadAffiliateConfig = async () => {
+      if (!activeOrg?.id) return;
+      const { data } = await supabase
+        .from('loyalty_programs')
+        .select('*')
+        .eq('organization_id', activeOrg.id)
+        .maybeSingle();
+
+      if (data) {
+        setLoyaltyProgramId(data.id);
+        setAffiliateEnabled(Boolean(data.is_enabled));
+        setRewardType(data.reward_type === 'flat' ? 'flat' : 'percentage');
+        setRewardValue(Number(data.reward_value) || 5);
+        setIsRecurring(Boolean(data.is_recurring));
+        setMaxWalletRedeemPct(Number(data.max_wallet_redeem_pct) || 20);
+      } else {
+        setLoyaltyProgramId(null);
+      }
+    };
+    loadAffiliateConfig();
+  }, [activeOrg?.id]);
+
+  const uploadAsset = async (file: File, folder: 'logos' | 'covers') => {
+    if (!activeOrg) return null;
+    const ext = file.name.split('.').pop() || 'png';
+    const filePath = `${activeOrg.id}/${folder}/${Date.now()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('restaurant-assets')
+      .upload(filePath, file, { upsert: true });
+
+    if (uploadError) {
+      throw new Error(uploadError.message);
+    }
+
+    const { data } = supabase.storage.from('restaurant-assets').getPublicUrl(filePath);
+    return data.publicUrl;
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      const publicUrl = await uploadAsset(file, 'logos');
+      if (publicUrl) setLogoUrl(publicUrl);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Logo upload failed.',
+      });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    setFeedback(null);
+    try {
+      const publicUrl = await uploadAsset(file, 'covers');
+      if (publicUrl) setCoverUrl(publicUrl);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Cover upload failed.',
+      });
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeOrg || !activeOutlet) return;
+
+    setSaving(true);
+    setFeedback(null);
+
+    const sanitizedSlug = slug
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    const { error: orgError } = await supabase
+      .from('organizations')
+      .update({
+        brand_name: brandName.trim(),
+        logo_url: logoUrl.trim() || null,
+      })
+      .eq('id', activeOrg.id);
+
+    if (orgError) {
+      setFeedback({ type: 'error', text: `Brand update failed: ${orgError.message}` });
+      setSaving(false);
+      return;
+    }
+
+    const { error: outletError } = await supabase
+      .from('outlets')
+      .update({
+        name: outletName.trim(),
+        slug: sanitizedSlug || activeOutlet.slug,
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        whatsapp_phone: whatsappPhone.trim() || null,
+        description: description.trim() || null,
+        address: address.trim() || null,
+        city: city.trim() || null,
+        state: stateName.trim() || null,
+        pincode: pincode.trim() || null,
+        gstin: gstin.trim().toUpperCase() || null,
+        fssai_number: fssaiNumber.trim() || null,
+        is_pure_veg: isPureVeg,
+        is_marketplace_listed: isMarketplaceListed,
+        cover_url: coverUrl.trim() || null,
+        latitude,
+        longitude,
+      })
+      .eq('id', activeOutlet.id);
+
+    if (outletError) {
+      setFeedback({ type: 'error', text: `Outlet update failed: ${outletError.message}` });
+      setSaving(false);
+      return;
+    }
+
+    await refreshTenantData();
+    setSaving(false);
+    setFeedback({ type: 'success', text: 'Restaurant brand & outlet profile saved successfully!' });
+  };
+
+  const handleCreateBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeOrg || !newBranchName.trim()) return;
+    setCreatingBranch(true);
+    setBranchError(null);
+
+    const slugBase = newBranchName
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const uniqueSlug = `${slugBase || 'branch'}-${Math.random().toString(36).substring(2, 6)}`;
+
+    const { data, error } = await supabase
+      .from('outlets')
+      .insert({
+        organization_id: activeOrg.id,
+        name: newBranchName.trim(),
+        slug: uniqueSlug,
+        city: newBranchCity.trim() || null,
+      })
+      .select('id')
+      .single();
+
+    if (error) {
+      setBranchError(error.message);
+      setCreatingBranch(false);
+      return;
+    }
+
+    await refreshTenantData();
+    await planEvaluation.refreshUsage();
+    if (data?.id) {
+      selectOutlet(data.id);
+    }
+    setNewBranchName('');
+    setNewBranchCity('');
+    setCreatingBranch(false);
+    setShowAddBranchModal(false);
+  };
+
+  const handleSaveAffiliateProgram = async () => {
+    if (!activeOrg) return;
+    setSavingAffiliate(true);
+    setAffiliateFeedback(null);
+
+    const payload = {
+      organization_id: activeOrg.id,
+      is_enabled: affiliateEnabled,
+      reward_type: rewardType,
+      reward_value: Math.max(0, Number(rewardValue) || 0),
+      is_recurring: isRecurring,
+      max_wallet_redeem_pct: Math.max(1, Math.min(100, Number(maxWalletRedeemPct) || 20)),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (loyaltyProgramId) {
+      const { error } = await supabase
+        .from('loyalty_programs')
+        .update(payload)
+        .eq('id', loyaltyProgramId);
+
+      if (error) {
+        setAffiliateFeedback({ type: 'error', text: error.message });
+        setSavingAffiliate(false);
+        return;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from('loyalty_programs')
+        .insert(payload)
+        .select('id')
+        .single();
+
+      if (error) {
+        setAffiliateFeedback({ type: 'error', text: error.message });
+        setSavingAffiliate(false);
+        return;
+      }
+      if (data?.id) setLoyaltyProgramId(data.id);
+    }
+
+    setAffiliateFeedback({
+      type: 'success',
+      text: `Brand-isolated referral wallet settings saved for ${activeOrg.brand_name}.`,
+    });
+    setSavingAffiliate(false);
+  };
+
+  const copyToClipboard = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2500);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">
+        Loading restaurant profile...
+      </div>
+    );
+  }
+
+  if (!activeOrg || !activeOutlet) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600">
+        No active restaurant organization found for this account.
+      </div>
+    );
+  }
+
+  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://h2h.app';
+  const baseStorefrontUrl = `${originUrl}/r/${slug || activeOutlet.slug}`;
+
+  const floatingWidgetSnippet = `<!-- H2H Direct Ordering Floating Button (${brandName || activeOrg.brand_name}) -->
+<a href="${baseStorefrontUrl}?source=website_widget"
+   target="_blank"
+   rel="noopener noreferrer"
+   style="position:fixed;bottom:24px;right:24px;z-index:9999;background:#ea580c;color:#ffffff;font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:15px;padding:14px 22px;border-radius:9999px;text-decoration:none;box-shadow:0 10px 25px rgba(234,88,12,0.35);display:inline-flex;align-items:center;gap:8px;">
+  <span>🍽️ See MENU &amp; Order</span>
+</a>`;
+
+  const socialSmartLinks = [
+    {
+      id: 'instagram',
+      label: 'Instagram Bio Link',
+      url: `${baseStorefrontUrl}?source=instagram`,
+    },
+    {
+      id: 'facebook',
+      label: 'Facebook Page "Order Food" Button',
+      url: `${baseStorefrontUrl}?source=facebook`,
+    },
+    {
+      id: 'google',
+      label: 'Google Business Profile Order Link',
+      url: `${baseStorefrontUrl}?source=google`,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      {/* ===================================================================== */}
+      {/* SECTION 1: BRANDING, OUTLET DETAILS & ENTERPRISE MULTI-BRANCH MANAGER */}
+      {/* ===================================================================== */}
+      <form onSubmit={handleSaveProfile} className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Restaurant Profile, Map &amp; Website Generator
+            </h1>
+            <p className="text-sm text-slate-500">
+              Manage your brand logo, storefront link, FSSAI/GSTIN compliance, delivery radius map, and embed widget.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-60"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving Profile...' : 'Save Profile & Details'}
+          </button>
+        </div>
+
+        {feedback && (
+          <div
+            className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${
+              feedback.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-700'
+            }`}
+          >
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+            )}
+            {feedback.text}
+          </div>
+        )}
+
+        {/* Enterprise Multi-Branch Switcher & Creator */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Store className="h-5 w-5 text-orange-600" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Brand Outlets / Branches ({outlets.length} of{' '}
+                  {planEvaluation.maxOutlets >= 999 ? 'Unlimited' : planEvaluation.maxOutlets})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Switch between branches or add new outlets under {activeOrg.brand_name}.
+                </p>
+              </div>
+            </div>
+
+            {canAddMoreOutlets ? (
+              <button
+                type="button"
+                onClick={() => setShowAddBranchModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add New Branch / Outlet
+              </button>
+            ) : (
+              <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                Upgrade to Enterprise for Multi-Branch
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {outlets.map((out) => {
+              const isSelected = out.id === activeOutlet.id;
+              return (
+                <button
+                  key={out.id}
+                  type="button"
+                  onClick={() => selectOutlet(out.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'border-orange-600 bg-orange-50 text-orange-800'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{out.name}</span>
+                  {out.city && <span className="text-slate-400">({out.city})</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Brand Identity, Logo (256x256px) & Cover Banner (1200x400px) */}
+        <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">
+            <Building2 className="h-5 w-5 text-orange-600" />
+            Branding, Storefront Slug &amp; Compliance
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                HQ Brand Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={brandName}
+                onChange={(e) => setBrandName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Outlet / Branch Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={outletName}
+                onChange={(e) => setOutletName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Storefront URL Slug (`/r/:slug`) *
+              </label>
+              <div className="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm">
+                <span className="text-slate-400">/r/</span>
+                <input
+                  type="text"
+                  required
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  className="w-full bg-transparent py-2.5 pl-1 text-slate-900 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Cuisine Tagline / Description
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g., Authentic Kolhapuri Thali, Biryani & Tandoor"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Logo (256x256px) & Cover Banner (1200x400px) Uploaders */}
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="rounded-xl border border-dashed border-slate-300 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-bold text-slate-800">
+                    Restaurant Logo (256x256px)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Uploaded to `restaurant-assets` bucket
+                  </div>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadingLogo ? 'Uploading...' : 'Upload Logo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt="Restaurant Logo"
+                  className="mt-3 h-20 w-20 rounded-xl border border-slate-200 object-cover"
+                />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-dashed border-slate-300 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-bold text-slate-800">
+                    Cover Banner (1200x400px)
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Displayed at top of mobile/web menu
+                  </div>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadingCover ? 'Uploading...' : 'Upload Cover'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleCoverUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {coverUrl && (
+                <img
+                  src={coverUrl}
+                  alt="Storefront Cover Banner"
+                  className="mt-3 h-20 w-full rounded-xl border border-slate-200 object-cover"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Address, FSSAI, GSTIN & Pure Veg */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700">Street Address</label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Shop No. 4, Station Road..."
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">City</label>
+              <input
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Pincode</label>
+              <input
+                type="text"
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value)}
+                placeholder="416001"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                FSSAI Number (14 digits)
+              </label>
+              <input
+                type="text"
+                maxLength={14}
+                value={fssaiNumber}
+                onChange={(e) => setFssaiNumber(e.target.value)}
+                placeholder="11524001000123"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">GSTIN</label>
+              <input
+                type="text"
+                maxLength={15}
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value)}
+                placeholder="27AABCU9603R1ZM"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Internal Manager Phone
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98XXXXXXXX"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                WhatsApp Alert Phone
+              </label>
+              <input
+                type="tel"
+                value={whatsappPhone}
+                onChange={(e) => setWhatsappPhone(e.target.value)}
+                placeholder="+91 98XXXXXXXX"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-4 pt-1">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-800">
+              <input
+                type="checkbox"
+                checked={isPureVeg}
+                onChange={(e) => setIsPureVeg(e.target.checked)}
+                className="h-4 w-4 accent-green-600"
+              />
+              <Leaf className="h-4 w-4 text-green-600" />
+              100% Pure Veg Restaurant
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-800">
+              <input
+                type="checkbox"
+                checked={isMarketplaceListed}
+                onChange={(e) => setIsMarketplaceListed(e.target.checked)}
+                className="h-4 w-4 accent-orange-600"
+              />
+              <Globe className="h-4 w-4 text-blue-600" />
+              List in H2H Public Food Marketplace
+            </label>
+          </div>
+        </div>
+      </form>
+
+      {/* ===================================================================== */}
+      {/* SECTION 2: INTERACTIVE DELIVERY ZONE MAP (GATED: GROWTH & ABOVE)      */}
+      {/* ===================================================================== */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <MapPin className="h-5 w-5 text-orange-600" />
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Interactive Delivery Zone &amp; Kitchen Radius Map
+            </h2>
+            <p className="text-xs text-slate-500">
+              Set your exact kitchen GPS location and configure delivery fee &amp; minimum order radius zones (1–50 km).
+            </p>
+          </div>
+        </div>
+
+        <FeatureGate
+          feature="delivery_management"
+          title="Delivery Zone Map Requires Growth Plan (₹599/mo) or Above"
+          description="Upgrade to Growth to set interactive GPS kitchen coordinates, multi-radius delivery fees, and minimum order rules."
+        >
+          <DeliveryZoneMap
+            outletId={activeOutlet.id}
+            outletName={outletName || activeOutlet.name}
+            latitude={latitude}
+            longitude={longitude}
+            defaultRadiusKm={defaultRadiusKm}
+            onCoordinatesChange={(lat, lng) => {
+              setLatitude(lat);
+              setLongitude(lng);
+            }}
+            onDefaultRadiusChange={(r) => setDefaultRadiusKm(r)}
+          />
+        </FeatureGate>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 3: GLORIAFOOD-STYLE WEBSITE WIDGET & SOCIAL SMART-LINKS       */}
+      {/* ===================================================================== */}
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <Code2 className="h-5 w-5 text-orange-600" />
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Website Embed Widget &amp; Social Media Smart-Links
+            </h2>
+            <p className="text-xs text-slate-500">
+              Add a floating &ldquo;See MENU &amp; Order&rdquo; button to your existing website or share source-tracked links on Instagram, Facebook, and Google.
+            </p>
+          </div>
+        </div>
+
+        {/* HTML Embed Snippet */}
+        <div>
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800">
+              HTML Floating &ldquo;See MENU &amp; Order&rdquo; Button Code
+            </label>
+            <button
+              type="button"
+              onClick={() => copyToClipboard('widget', floatingWidgetSnippet)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              {copiedKey === 'widget' ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  Copied HTML!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Embed Snippet
+                </>
+              )}
+            </button>
+          </div>
+          <pre className="mt-2 overflow-x-auto rounded-xl border border-slate-200 bg-slate-950 p-3.5 font-mono text-xs text-emerald-300">
+            {floatingWidgetSnippet}
+          </pre>
+        </div>
+
+        {/* Social Media Smart-Links */}
+        <div className="space-y-2.5 pt-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+            <Share2 className="h-4 w-4 text-orange-600" />
+            Social Media &amp; Google Business Profile Smart-Links
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {socialSmartLinks.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
+              >
+                <div className="font-bold text-slate-800">{item.label}</div>
+                <div className="mt-1 truncate font-mono text-[11px] text-slate-500">
+                  {item.url}
+                </div>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(item.id, item.url)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {copiedKey === item.id ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy Link
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-orange-600 hover:underline"
+                  >
+                    Open
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 4: BRAND-ISOLATED AFFILIATE & LOYALTY WALLET CONFIGURATOR     */}
+      {/* ===================================================================== */}
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+          <Gift className="h-5 w-5 text-orange-600" />
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Brand-Isolated Customer Affiliate &amp; Referral Wallet
+            </h2>
+            <p className="text-xs text-slate-500">
+              Turn every customer into a brand promoter with personal referral links (`?ref=CODE`) and wallet cash redeemable strictly at {activeOrg.brand_name}.
+            </p>
+          </div>
+        </div>
+
+        <FeatureGate
+          feature="loyalty_referral"
+          title="Affiliate Referral Wallet Requires Growth Plan (₹599/mo) or Above"
+          description="Upgrade to Growth to reward customers when they refer friends and drive repeat direct orders."
+        >
+          <div className="space-y-4">
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  Enable Customer Referral Links for {activeOrg.brand_name}
+                </div>
+                <div className="text-xs text-slate-500">
+                  Customers receive a unique referral code after their first order and earn wallet credits when friends order.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={affiliateEnabled}
+                onChange={(e) => setAffiliateEnabled(e.target.checked)}
+                className="h-5 w-5 accent-orange-600"
+              />
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Referrer Reward Type
+                </label>
+                <select
+                  value={rewardType}
+                  onChange={(e) => setRewardType(e.target.value as 'percentage' | 'flat')}
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium focus:border-orange-500 focus:outline-none"
+                >
+                  <option value="percentage">Percentage of Friend&apos;s Order (%)</option>
+                  <option value="flat">Flat Amount per Order (₹)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Reward Value ({rewardType === 'percentage' ? '%' : '₹'})
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={rewardValue}
+                  onChange={(e) => setRewardValue(Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Max Wallet Redemption per Checkout (%)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={maxWalletRedeemPct}
+                  onChange={(e) => setMaxWalletRedeemPct(Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-4 py-3 text-xs font-semibold text-slate-800">
+              <input
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="h-4 w-4 accent-orange-600"
+              />
+              Recurring Lifetime Commission — Credit referrer wallet on EVERY repeat order placed by their referred friend (not just the first order)
+            </label>
+
+            {affiliateFeedback && (
+              <div
+                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                  affiliateFeedback.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {affiliateFeedback.text}
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={savingAffiliate}
+                onClick={handleSaveAffiliateProgram}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                {savingAffiliate ? 'Saving Referral Rules...' : 'Save Affiliate & Wallet Rules'}
+              </button>
+            </div>
+          </div>
+        </FeatureGate>
+      </div>
+
+      {/* Add Branch Modal (Enterprise Multi-Branch) */}
+      {showAddBranchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">Add New Branch / Outlet</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddBranchModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateBranch} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Branch Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newBranchName}
+                  onChange={(e) => setNewBranchName(e.target.value)}
+                  placeholder="e.g., Rajarampuri Branch"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">City</label>
+                <input
+                  type="text"
+                  value={newBranchCity}
+                  onChange={(e) => setNewBranchCity(e.target.value)}
+                  placeholder="e.g., Kolhapur"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+
+              {branchError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {branchError}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddBranchModal(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingBranch}
+                  className="rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700 disabled:opacity-60"
+                >
+                  {creatingBranch ? 'Creating...' : 'Create Branch'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
