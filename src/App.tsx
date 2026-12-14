@@ -12,6 +12,7 @@ import { MenuManagerPage } from '@/pages/admin/MenuManagerPage';
 import { CouponsPage } from '@/pages/admin/CouponsPage';
 import { CustomersCrmPage } from '@/pages/admin/CustomersCrmPage';
 import { QrGeneratorPage } from '@/pages/admin/QrGeneratorPage';
+import { PublicStorefrontPage } from '@/pages/public/PublicStorefrontPage';
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -93,6 +94,9 @@ export const App: React.FC = () => {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<AuthPage initialMode="login" />} />
             <Route path="/register" element={<AuthPage initialMode="register" />} />
+
+            {/* Public Customer Ordering Storefront */}
+            <Route path="/r/:slug" element={<PublicStorefrontPage />} />
 
             <Route
               path="/super-admin"
