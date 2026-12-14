@@ -25,16 +25,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function slugify(input: string): string {
-  const base = input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  const suffix = Math.random().toString(36).substring(2, 6);
-  return `${base || 'restaurant'}-${suffix}`;
-}
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -126,59 +116,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const createdUser = authData.user;
     if (!createdUser) {
       return {
-        error:
-          'Account created. Please check your email inbox to confirm your address before signing in.',
+        error: 'Unable to create auth user. Please try again.',
       };
     }
 
-    // Create Organization (defaults to Micro Free plan)
-    const brandSlug = slugify(params.brandName);
-    const { data: orgData, error: orgError } = await supabase
-      .from('organizations')
-      .insert({
-        owner_id: createdUser.id,
-        brand_name: params.brandName.trim(),
-        slug: brandSlug,
-        plan_code: 'micro',
-        subscription_status: 'active',
-      })
-      .select('*')
-      .single();
-
-    if (orgError || !orgData) {
-      return { error: orgError?.message ?? 'Failed to initialize restaurant brand.' };
-    }
-
-    // Create Primary Outlet (trigger auto-creates outlet_settings)
-    const outletSlug = slugify(params.outletName || params.brandName);
-    const { data: outletData, error: outletError } = await supabase
-      .from('outlets')
-      .insert({
-        organization_id: orgData.id,
-        name: (params.outletName || params.brandName).trim(),
-        slug: outletSlug,
-        email: params.email.trim(),
-        phone: params.phone?.trim() || null,
-        city: params.city?.trim() || null,
-      })
-      .select('*')
-      .single();
-
-    if (outletError || !outletData) {
-      return { error: outletError?.message ?? 'Failed to initialize primary outlet.' };
-    }
-
-    // Attach HQ Owner RBAC membership
-    const { error: memberError } = await supabase.from('organization_members').insert({
-      organization_id: orgData.id,
-      outlet_id: outletData.id,
-      user_id: createdUser.id,
-      role: 'hq_owner',
-      permissions: { all: true },
+    // Call atomic SECURITY DEFINER RPC so onboarding succeeds even if email confirmation is enabled
+    const { error: rpcError } = await supabase.rpc('register_restaurant_owner', {
+      p_user_id: createdUser.id,
+      p_email: params.email.trim(),
+      p_brand_name: params.brandName.trim(),
+      p_outlet_name: (params.outletName || params.brandName).trim(),
+      p_phone: params.phone?.trim() || null,
+      p_city: params.city?.trim() || null,
     });
 
-    if (memberError) {
-      return { error: memberError.message };
+    if (rpcError) {
+      return { error: rpcError.message };
+    }
+
+    if (!authData.session) {
+      return {
+        error:
+          'Account & restaurant created! Please check your email to confirm your address (or disable "Confirm email" in Supabase Auth settings) and then sign in.',
+      };
     }
 
     await loadMemberships(createdUser.id);
