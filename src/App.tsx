@@ -8,6 +8,10 @@ import { AdminLayout } from '@/layouts/AdminLayout';
 import { AuthPage } from '@/pages/auth/AuthPages';
 import { SuperAdminPage } from '@/pages/super-admin/SuperAdminPage';
 import { RestaurantProfilePage } from '@/pages/admin/RestaurantProfilePage';
+import { MenuManagerPage } from '@/pages/admin/MenuManagerPage';
+import { CouponsPage } from '@/pages/admin/CouponsPage';
+import { CustomersCrmPage } from '@/pages/admin/CustomersCrmPage';
+import { QrGeneratorPage } from '@/pages/admin/QrGeneratorPage';
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -109,13 +113,15 @@ export const App: React.FC = () => {
             >
               <Route index element={<Navigate to="/admin/profile" replace />} />
               <Route path="profile" element={<RestaurantProfilePage />} />
-              <Route path="settings" element={<ModulePlaceholder title="Delivery & Zones" />} />
-              <Route path="menu" element={<ModulePlaceholder title="Menu Builder" />} />
+              <Route path="settings" element={<Navigate to="/admin/profile" replace />} />
+              <Route path="menu" element={<MenuManagerPage />} />
               <Route path="orders" element={<ModulePlaceholder title="Live Orders" />} />
               <Route path="pos" element={<ModulePlaceholder title="POS Billing" />} />
               <Route path="kds" element={<ModulePlaceholder title="Kitchen KDS" />} />
-              <Route path="customers" element={<ModulePlaceholder title="Customers & CRM" />} />
-              <Route path="marketing" element={<ModulePlaceholder title="Coupons & Referrals" />} />
+              <Route path="customers" element={<CustomersCrmPage />} />
+              <Route path="offers" element={<CouponsPage />} />
+              <Route path="marketing" element={<Navigate to="/admin/offers" replace />} />
+              <Route path="qr" element={<QrGeneratorPage />} />
               <Route path="inventory" element={<ModulePlaceholder title="Inventory & BOM" />} />
               <Route path="staff" element={<ModulePlaceholder title="Staff & Payroll" />} />
               <Route path="expenses" element={<ModulePlaceholder title="Daily Galla Expenses" />} />
