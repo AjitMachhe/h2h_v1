@@ -15,7 +15,10 @@ import { CustomersCrmPage } from '@/pages/admin/CustomersCrmPage';
 import { QrGeneratorPage } from '@/pages/admin/QrGeneratorPage';
 import { LiveOrdersPage } from '@/pages/admin/LiveOrdersPage';
 import { PosBillingPage } from '@/pages/admin/PosBillingPage';
-import { PublicStorefrontPage } from '@/pages/public/PublicStorefrontPage';
+import { PublicStorefrontPage } from '@/pages/public/PublicStorefrontPage_old';
+import { KitchenKdsPage } from '@/pages/admin/KitchenKdsPage';
+import { InventoryBomPage } from '@/pages/admin/InventoryBomPage';
+
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -138,6 +141,8 @@ export const App: React.FC = () => {
               <Route path="expenses" element={<ModulePlaceholder title="Daily Galla Expenses" />} />
               <Route path="reports" element={<ModulePlaceholder title="Sales & Reports" />} />
               <Route path="subscription" element={<ModulePlaceholder title="Plan & Billing" />} />
+              <Route path="kds" element={<KitchenKdsPage />} />
+              <Route path="inventory" element={<InventoryBomPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/login" replace />} />
