@@ -85,10 +85,13 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
     setLoading(false);
   };
 
-  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://h2h.app';
+  const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://h2hv1.vercel.app';
   const shareableLink = hubData?.referral_code
     ? `${originUrl}/r/${outletSlug}?ref=${hubData.referral_code}`
     : '';
+
+  const shareText = `Order directly from ${brandName} using my VIP link & get exclusive rewards! 🍽️👉 ${shareableLink}`;
+  const whatsappHref = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
 
   const handleCopy = async () => {
     if (!shareableLink) return;
@@ -101,18 +104,9 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
     }
   };
 
-  const handleWhatsAppShare = () => {
-    if (!shareableLink) return;
-    const msg = encodeURIComponent(
-      `Order directly from ${brandName} using my VIP link & get exclusive rewards! 🍽️👉 ${shareableLink}`
-    );
-    window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-4">
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
@@ -136,7 +130,6 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
           </button>
         </div>
 
-        {/* Phone Lookup Form */}
         <form onSubmit={handleLookup} className="mt-4 flex gap-2">
           <input
             type="tel"
@@ -164,7 +157,6 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
           </div>
         )}
 
-        {/* Not Found Yet State */}
         {hubData && !hubData.found && (
           <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-orange-50/60 p-5 text-center">
             <Gift className="mx-auto h-8 w-8 text-orange-600" />
@@ -177,10 +169,8 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
           </div>
         )}
 
-        {/* Found Wallet & Affiliate Hub */}
         {hubData && hubData.found && (
           <div className="mt-5 space-y-5">
-            {/* Balance Card */}
             <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-900 p-4 text-center text-white">
               <div>
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">
@@ -208,7 +198,6 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
               </div>
             </div>
 
-            {/* Shareable Referral Link Box */}
             <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4">
               <div className="text-xs font-extrabold text-orange-900">
                 Share your link — earn wallet cash every time your friends order from {brandName}!
@@ -239,18 +228,19 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
                     </>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleWhatsAppShare}
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleCopy}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700"
                 >
                   <Share2 className="h-3.5 w-3.5" />
                   Share on WhatsApp
-                </button>
+                </a>
               </div>
             </div>
 
-            {/* Recent Wallet History */}
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Recent Wallet Activity
