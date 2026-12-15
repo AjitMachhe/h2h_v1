@@ -22,6 +22,7 @@ interface InAppVoiceCallModalProps {
   localDisplayName: string;
   remoteDisplayName: string;
   autoStartOutgoing?: boolean;
+  initialIncomingOffer?: RTCSessionDescriptionInit | null;
 }
 
 const ICE_SERVERS: RTCConfiguration = {
@@ -30,6 +31,28 @@ const ICE_SERVERS: RTCConfiguration = {
     { urls: 'stun:stun1.l.google.com:19302' },
   ],
 };
+
+function playRingPulse() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, ctx.currentTime);
+    osc.frequency.setValueAtTime(660, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.46);
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
 
 export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
   isOpen,
@@ -41,10 +64,11 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
   localDisplayName,
   remoteDisplayName,
   autoStartOutgoing = true,
+  initialIncomingOffer = null,
 }) => {
   const [callState, setCallState] = useState<
     'idle' | 'calling' | 'ringing_incoming' | 'connected' | 'ended'
-  >('idle');
+  >(initialIncomingOffer ? 'ringing_incoming' : 'idle');
   const [isMuted, setIsMuted] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -53,11 +77,23 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(initialIncomingOffer);
+  const outgoingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   const isOrderClosed = ['completed', 'cancelled'].includes(orderStatus);
 
+  // Sync incoming offer if passed in when modal opens
+  useEffect(() => {
+    if (isOpen && initialIncomingOffer) {
+      pendingOfferRef.current = initialIncomingOffer;
+      setCallState('ringing_incoming');
+    }
+  }, [isOpen, initialIncomingOffer]);
+
   const cleanupMedia = useCallback(() => {
+    outgoingOfferRef.current = null;
+    pendingIceCandidatesRef.current = [];
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
@@ -81,19 +117,48 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
       setCallState('ended');
       setTimeout(() => {
         onClose();
-      }, 900);
+      }, 700);
     },
     [cleanupMedia, localRole, onClose]
   );
 
-  // Automatically terminate call if order gets marked completed/cancelled mid-call
   useEffect(() => {
     if (isOpen && isOrderClosed) {
       endCall(true);
     }
   }, [isOpen, isOrderClosed, endCall]);
 
-  // Call duration timer
+  // Audible ringtone while calling or receiving an incoming call
+  useEffect(() => {
+    if (!isOpen || (callState !== 'calling' && callState !== 'ringing_incoming')) return;
+    playRingPulse();
+    const ringTimer = setInterval(() => {
+      playRingPulse();
+    }, 2400);
+    return () => clearInterval(ringTimer);
+  }, [isOpen, callState]);
+
+  // Re-broadcast outgoing offer every 2.5s while calling so late listeners catch it
+  useEffect(() => {
+    if (!isOpen || callState !== 'calling') return;
+    const retryTimer = setInterval(() => {
+      if (outgoingOfferRef.current && channelRef.current) {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'webrtc-signal',
+          payload: {
+            kind: 'offer',
+            from: localRole,
+            callerName: localDisplayName,
+            sdp: outgoingOfferRef.current,
+          },
+        });
+      }
+    }, 2500);
+    return () => clearInterval(retryTimer);
+  }, [isOpen, callState, localRole, localDisplayName]);
+
+  // Connected duration counter
   useEffect(() => {
     if (callState !== 'connected') {
       setElapsedSec(0);
@@ -102,6 +167,19 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
     const timer = setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [callState]);
+
+  const flushQueuedIce = useCallback(async (pc: RTCPeerConnection) => {
+    while (pendingIceCandidatesRef.current.length > 0) {
+      const candidate = pendingIceCandidatesRef.current.shift();
+      if (candidate) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch {
+          // Ignore stale ICE
+        }
+      }
+    }
+  }, []);
 
   const createPeerConnection = useCallback(() => {
     const pc = new RTCPeerConnection(ICE_SERVERS);
@@ -153,6 +231,7 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+      outgoingOfferRef.current = offer;
 
       channelRef.current?.send({
         type: 'broadcast',
@@ -184,6 +263,8 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
       await pc.setRemoteDescription(new RTCSessionDescription(pendingOfferRef.current));
+      await flushQueuedIce(pc);
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
 
@@ -204,7 +285,6 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
     }
   };
 
-  // Subscribe to Order-Scoped WebRTC Signaling Room
   useEffect(() => {
     if (!isOpen || !orderId) return;
 
@@ -218,24 +298,37 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
 
         if (payload.kind === 'offer') {
           pendingOfferRef.current = payload.sdp;
-          setCallState('ringing_incoming');
+          if (!pcRef.current) {
+            setCallState('ringing_incoming');
+          }
         } else if (payload.kind === 'answer' && pcRef.current) {
+          outgoingOfferRef.current = null;
           await pcRef.current.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+          await flushQueuedIce(pcRef.current);
           setCallState('connected');
-        } else if (payload.kind === 'ice' && pcRef.current && payload.candidate) {
-          try {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
-          } catch {
-            // Ignore late ICE candidates
+        } else if (payload.kind === 'ice' && payload.candidate) {
+          if (pcRef.current && pcRef.current.remoteDescription) {
+            try {
+              await pcRef.current.addIceCandidate(new RTCIceCandidate(payload.candidate));
+            } catch {
+              // Ignore late ICE
+            }
+          } else {
+            pendingIceCandidatesRef.current.push(payload.candidate);
           }
         } else if (payload.kind === 'hangup') {
           cleanupMedia();
           setCallState('ended');
-          setTimeout(() => onClose(), 800);
+          setTimeout(() => onClose(), 700);
         }
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED' && autoStartOutgoing && !isOrderClosed) {
+        if (
+          status === 'SUBSCRIBED' &&
+          autoStartOutgoing &&
+          !initialIncomingOffer &&
+          !isOrderClosed
+        ) {
           startOutgoingCall();
         }
       });
@@ -252,8 +345,10 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
     orderId,
     localRole,
     autoStartOutgoing,
+    initialIncomingOffer,
     isOrderClosed,
     startOutgoingCall,
+    flushQueuedIce,
     cleanupMedia,
     onClose,
   ]);
@@ -277,7 +372,6 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       <div className="w-full max-w-sm overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 text-white shadow-2xl">
-        {/* Top Bar */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -292,7 +386,6 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
           </button>
         </div>
 
-        {/* Center Avatar & Status */}
         <div className="flex flex-col items-center px-6 py-8 text-center">
           <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-amber-600 text-2xl font-extrabold text-white shadow-lg">
             {remoteDisplayName.slice(0, 2).toUpperCase()}
@@ -308,7 +401,7 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
               : callState === 'calling'
                 ? 'Ringing via MenuOrbit In-App Audio...'
                 : callState === 'ringing_incoming'
-                  ? 'Incoming In-App Call...'
+                  ? 'Incoming In-App Call — Tap Green Button to Answer'
                   : callState === 'connected'
                     ? `Connected • ${mins}:${secs}`
                     : callState === 'ended'
@@ -327,15 +420,14 @@ export const InAppVoiceCallModal: React.FC<InAppVoiceCallModalProps> = ({
           )}
         </div>
 
-        {/* Bottom Messenger-style Call Controls */}
-        <div className="flex items-center justify-center gap-4 border-t border-slate-800 bg-slate-950/60 px-6 py-5">
+        <div className="flex items-center justify-center gap-5 border-t border-slate-800 bg-slate-950/60 px-6 py-5">
           {callState === 'ringing_incoming' ? (
             <>
               <button
                 type="button"
                 onClick={() => endCall(true)}
                 className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg hover:bg-red-700"
-                title="Decline"
+                title="Decline Call"
               >
                 <PhoneOff className="h-6 w-6" />
               </button>
