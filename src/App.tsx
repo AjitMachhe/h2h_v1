@@ -137,7 +137,7 @@ export const App: React.FC = () => {
               <Route path="offers" element={<CouponsPage />} />
               <Route path="marketing" element={<Navigate to="/admin/offers" replace />} />
               <Route path="qr" element={<QrGeneratorPage />} />
-              <Route path="inventory" element={<ModulePlaceholder title="Inventory & BOM" />} />
+              {/* <Route path="inventory" element={<ModulePlaceholder title="Inventory & BOM" />} /> */}
               <Route path="staff" element={<ModulePlaceholder title="Staff & Payroll" />} />
               <Route path="expenses" element={<ModulePlaceholder title="Daily Galla Expenses" />} />
               {/* <Route path="reports" element={<ModulePlaceholder title="Sales & Reports" />} /> */}
