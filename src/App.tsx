@@ -131,7 +131,6 @@ export const App: React.FC = () => {
               <Route path="menu" element={<MenuManagerPage />} />
               <Route path="orders" element={<LiveOrdersPage />} />
               <Route path="pos" element={<PosBillingPage />} />
-              <Route path="kds" element={<ModulePlaceholder title="Kitchen KDS" />} />
               <Route path="customers" element={<CustomersCrmPage />} />
               <Route path="offers" element={<CouponsPage />} />
               <Route path="marketing" element={<Navigate to="/admin/offers" replace />} />

@@ -13,6 +13,7 @@ import {
   Truck,
   ShoppingBag,
   RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useTenant } from '@/context/TenantContext';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +34,6 @@ interface KdsOrder {
   status: string;
   table_number: string | null;
   customer_name: string | null;
-  notes?: string | null;
   created_at: string;
   order_items?: KdsOrderItem[];
 }
@@ -65,11 +65,11 @@ export const KitchenKdsPage: React.FC = () => {
 
   const [orders, setOrders] = useState<KdsOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Per-dish completion checkboxes keyed by order_item.id
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [completingOrderId, setCompletingOrderId] = useState<string | null>(null);
 
@@ -79,7 +79,6 @@ export const KitchenKdsPage: React.FC = () => {
   const knownIdsRef = useRef<Set<string>>(new Set());
   const firstLoadRef = useRef<boolean>(false);
 
-  // Tick elapsed timers every 15 seconds
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 15000);
     return () => clearInterval(timer);
@@ -87,17 +86,25 @@ export const KitchenKdsPage: React.FC = () => {
 
   const fetchKitchenOrders = useCallback(
     async (silent = false) => {
-      if (!activeOutlet?.id) return;
+      if (!activeOutlet?.id) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
+      setFetchError(null);
 
       const { data, error } = await supabase
         .from('orders')
-        .select('id, order_number, order_type, status, table_number, customer_name, notes, created_at, order_items(*)')
+        .select(
+          'id, order_number, order_type, status, table_number, customer_name, created_at, order_items(id, item_name, variant_name, addons, quantity)'
+        )
         .eq('outlet_id', activeOutlet.id)
         .in('status', ['pending', 'accepted', 'preparing'])
         .order('created_at', { ascending: true });
 
-      if (!error && data) {
+      if (error) {
+        setFetchError(error.message);
+      } else if (data) {
         const typed = data as KdsOrder[];
 
         if (firstLoadRef.current) {
@@ -122,7 +129,6 @@ export const KitchenKdsPage: React.FC = () => {
     fetchKitchenOrders(false);
   }, [fetchKitchenOrders]);
 
-  // Realtime + 6s fallback sync
   useEffect(() => {
     if (!activeOutlet?.id) return;
 
@@ -223,13 +229,13 @@ export const KitchenKdsPage: React.FC = () => {
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" /> &lt; 10m On Time
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" /> less than 10m On Time
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-full bg-amber-500" /> 10–20m Warning
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full bg-red-500" /> &gt; 20m Delayed
+                    <span className="h-2 w-2 rounded-full bg-red-500" /> over 20m Delayed
                   </span>
                 </div>
               </div>
@@ -282,6 +288,13 @@ export const KitchenKdsPage: React.FC = () => {
             </div>
           </div>
 
+          {fetchError && (
+            <div className="mb-4 flex items-center gap-2 rounded-2xl border border-red-500/50 bg-red-950/70 px-4 py-3 text-xs font-semibold text-red-200">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>KDS Query Error: {fetchError}</span>
+            </div>
+          )}
+
           {/* Kitchen Tickets Grid */}
           {loading ? (
             <div className="py-16 text-center text-sm text-slate-400">
@@ -328,7 +341,6 @@ export const KitchenKdsPage: React.FC = () => {
                     className={`flex flex-col justify-between rounded-2xl border-2 bg-slate-900 p-4 shadow-lg ${cardBorder}`}
                   >
                     <div>
-                      {/* Ticket Top Header */}
                       <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
                         <div>
                           <div className="flex items-center gap-2">
@@ -372,7 +384,6 @@ export const KitchenKdsPage: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* Dish Checklist */}
                       <div className="mt-3 space-y-2">
                         {itemsList.map((item) => {
                           const isDone = Boolean(checkedItems[item.id]);
@@ -415,15 +426,8 @@ export const KitchenKdsPage: React.FC = () => {
                           );
                         })}
                       </div>
-
-                      {ord.notes && (
-                        <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-950/40 p-2.5 text-xs font-semibold text-amber-200">
-                          Chef Note: {ord.notes}
-                        </div>
-                      )}
                     </div>
 
-                    {/* Kitchen Ticket Bump Footer */}
                     <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
                       <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
                         <span>
