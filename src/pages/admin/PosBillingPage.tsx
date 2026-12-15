@@ -409,7 +409,10 @@ export const PosBillingPage: React.FC = () => {
 
     const isCounter = selectedTable === 'counter';
     const orderType = isCounter ? 'takeaway' : 'dine_in';
-    const finalStatus = settleNow || isCounter ? 'completed' : 'preparing';
+
+    // Quick Counter orders must go to 'preparing' so Kitchen KDS receives the ticket to cook,
+    // while table bills settled after dining move to 'completed'.
+    const finalStatus = isCounter ? 'preparing' : settleNow ? 'completed' : 'preparing';
     const finalPaymentStatus = settleNow || isCounter ? 'paid' : 'pending';
 
     let targetOrderId = activeRunningOrder?.id ?? null;
@@ -438,22 +441,33 @@ export const PosBillingPage: React.FC = () => {
     };
 
     if (targetOrderId) {
-      await supabase.from('orders').update(orderPayload).eq('id', targetOrderId);
+      const { error: updErr } = await supabase
+        .from('orders')
+        .update(orderPayload)
+        .eq('id', targetOrderId);
+      if (updErr) {
+        setStatusBanner(`POS Error: ${updErr.message}`);
+        setProcessing(false);
+        return;
+      }
       await supabase.from('order_items').delete().eq('order_id', targetOrderId);
     } else {
-      const { data: inserted } = await supabase
+      const { data: inserted, error: insErr } = await supabase
         .from('orders')
         .insert(orderPayload)
         .select('id, order_number')
         .single();
-      if (inserted) {
-        targetOrderId = inserted.id;
-        targetOrderNumber = inserted.order_number;
+      if (insErr || !inserted) {
+        setStatusBanner(`POS Error: ${insErr?.message ?? 'Could not save order'}`);
+        setProcessing(false);
+        return;
       }
+      targetOrderId = inserted.id;
+      targetOrderNumber = inserted.order_number;
     }
 
     if (targetOrderId) {
-      await supabase.from('order_items').insert(
+      const { error: itemsErr } = await supabase.from('order_items').insert(
         cart.map((line) => ({
           order_id: targetOrderId,
           menu_item_id: line.menu_item_id || null,
@@ -463,6 +477,12 @@ export const PosBillingPage: React.FC = () => {
           total_price: line.unit_price * line.quantity,
         }))
       );
+
+      if (itemsErr) {
+        setStatusBanner(`Order Items Error: ${itemsErr.message}`);
+        setProcessing(false);
+        return;
+      }
 
       setPrintOrder({
         id: targetOrderId,
@@ -495,7 +515,11 @@ export const PosBillingPage: React.FC = () => {
         ...prev,
         [selectedTable]: EMPTY_DRAFT,
       }));
-      setStatusBanner(`Bill ${targetOrderNumber} settled via ${paymentMethod.toUpperCase()}!`);
+      setStatusBanner(
+        isCounter
+          ? `Counter Bill ${targetOrderNumber} paid (${paymentMethod.toUpperCase()}) & sent to Kitchen KDS!`
+          : `Bill ${targetOrderNumber} settled via ${paymentMethod.toUpperCase()}!`
+      );
     } else {
       setDraftsByTarget((prev) => ({
         ...prev,
@@ -504,7 +528,7 @@ export const PosBillingPage: React.FC = () => {
           hasUnsentEdits: false,
         },
       }));
-      setStatusBanner(`KOT saved & sent to kitchen for Table #${selectedTable}!`);
+      setStatusBanner(`KOT saved & sent to Kitchen KDS for Table #${selectedTable}!`);
     }
 
     await loadPosData();
