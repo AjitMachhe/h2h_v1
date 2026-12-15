@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+
 import { Link, NavLink, Outlet as RouterOutlet, useNavigate } from 'react-router-dom';
 import {
   UtensilsCrossed,
@@ -138,6 +139,59 @@ export const AdminLayout: React.FC = () => {
     selectOutlet,
     refreshTenantData,
   } = useTenant();
+
+  const [activeOrderCount, setActiveOrderCount] = useState<number>(0);
+  const [pendingOrderCount, setPendingOrderCount] = useState<number>(0);
+
+  const fetchOrderCounts = useCallback(async () => {
+    if (!activeOutlet?.id) {
+      setActiveOrderCount(0);
+      setPendingOrderCount(0);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('outlet_id', activeOutlet.id)
+      .not('status', 'in', '("completed","cancelled")');
+
+    if (!error && data) {
+      setActiveOrderCount(data.length);
+      setPendingOrderCount(data.filter((r) => r.status === 'pending').length);
+    }
+  }, [activeOutlet?.id]);
+
+  useEffect(() => {
+    fetchOrderCounts();
+  }, [fetchOrderCounts]);
+
+  useEffect(() => {
+    if (!activeOutlet?.id) return;
+
+    const channel = supabase
+      .channel(`sidebar-orders-badge-${activeOutlet.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'orders',
+          filter: `outlet_id=eq.${activeOutlet.id}`,
+        },
+        () => {
+          fetchOrderCounts();
+        }
+      )
+      .subscribe();
+
+    const interval = setInterval(fetchOrderCounts, 8000);
+
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, [activeOutlet?.id, fetchOrderCounts]);
 
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -401,6 +455,17 @@ export const AdminLayout: React.FC = () => {
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   {item.label}
+                  {item.to === '/admin/orders' && activeOrderCount > 0 && (
+                    <span
+                      className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-extrabold leading-none ${
+                        pendingOrderCount > 0
+                          ? 'animate-pulse bg-red-600 text-white'
+                          : 'bg-slate-900 text-white'
+                      }`}
+                    >
+                      {activeOrderCount}
+                    </span>
+                  )}
                 </NavLink>
               );
             })}
