@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-
 import { Link, NavLink, Outlet as RouterOutlet, useNavigate } from 'react-router-dom';
 import {
   UtensilsCrossed,
   Store,
   MapPin,
   BookOpen,
+  QrCode,
   ShoppingBag,
   MonitorPlay,
   CreditCard,
@@ -63,6 +63,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Menu Builder',
     to: '/admin/menu',
     icon: BookOpen,
+    allowedRoles: ALL_ADMIN_ROLES,
+  },
+  {
+    label: 'QR Standees',
+    to: '/admin/qr',
+    icon: QrCode,
     allowedRoles: ALL_ADMIN_ROLES,
   },
   {

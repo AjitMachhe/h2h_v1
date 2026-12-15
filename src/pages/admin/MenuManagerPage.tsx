@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { QrCode } from 'lucide-react';
+
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Plus,
@@ -425,6 +428,13 @@ export const MenuManagerPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Header & Quota Badge */}
+      <Link
+  to="/admin/qr"
+  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-extrabold text-slate-800 hover:bg-orange-50 hover:text-orange-700"
+>
+  <QrCode className="h-4 w-4 text-orange-600" />
+  QR Code Generator
+</Link>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
