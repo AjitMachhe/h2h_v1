@@ -60,12 +60,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: Store,
     allowedRoles: ALL_ADMIN_ROLES,
   },
-  {
-    label: 'Delivery & Zones',
-    to: '/admin/profile#delivery-zones',
-    icon: MapPin,
-    allowedRoles: ALL_ADMIN_ROLES,
-  },
+  // {
+  //   label: 'Delivery & Zones',
+  //   to: '/admin/profile#delivery-zones',
+  //   icon: MapPin,
+  //   allowedRoles: ALL_ADMIN_ROLES,
+  // },
   {
     label: 'Menu Builder',
     to: '/admin/menu',

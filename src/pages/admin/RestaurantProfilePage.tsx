@@ -1084,7 +1084,13 @@ export const RestaurantProfilePage: React.FC = () => {
       {/* ===================================================================== */}
       {/* SECTION 2: INTERACTIVE DELIVERY ZONE MAP (GATED: GROWTH & ABOVE)      */}
       {/* ===================================================================== */}
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+           {/* ===================================================================== */}
+      {/* SECTION 2: INTERACTIVE DELIVERY ZONE MAP (GATED: GROWTH & ABOVE)      */}
+      {/* ===================================================================== */}
+      <div
+        id="delivery-zones"
+        className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
+      >
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <MapPin className="h-5 w-5 text-orange-600" />
           <div>
