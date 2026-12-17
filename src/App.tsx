@@ -19,6 +19,10 @@ import { PublicStorefrontPage } from '@/pages/public/PublicStorefrontPage_old';
 import { KitchenKdsPage } from '@/pages/admin/KitchenKdsPage';
 import { InventoryBomPage } from '@/pages/admin/InventoryBomPage';
 import { ReportsPage } from '@/pages/admin/ReportsPage';
+import { StaffPayrollPage } from '@/pages/admin/StaffPayrollPage';
+import { DailyExpensesPage } from '@/pages/admin/DailyExpensesPage';
+import { SubscriptionPage } from '@/pages/admin/SubscriptionPage';
+
 
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -145,6 +149,9 @@ export const App: React.FC = () => {
               <Route path="kds" element={<KitchenKdsPage />} />
               <Route path="inventory" element={<InventoryBomPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="staff" element={<StaffPayrollPage />} />
+              <Route path="expenses" element={<DailyExpensesPage />} />
+              <Route path="subscription" element={<SubscriptionPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/login" replace />} />
