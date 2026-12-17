@@ -142,10 +142,10 @@ export const App: React.FC = () => {
               <Route path="marketing" element={<Navigate to="/admin/offers" replace />} />
               <Route path="qr" element={<QrGeneratorPage />} />
               {/* <Route path="inventory" element={<ModulePlaceholder title="Inventory & BOM" />} /> */}
-              <Route path="staff" element={<ModulePlaceholder title="Staff & Payroll" />} />
-              <Route path="expenses" element={<ModulePlaceholder title="Daily Galla Expenses" />} />
+              {/* <Route path="staff" element={<ModulePlaceholder title="Staff & Payroll" />} />
+              <Route path="expenses" element={<ModulePlaceholder title="Daily Galla Expenses" />} /> */}
               {/* <Route path="reports" element={<ModulePlaceholder title="Sales & Reports" />} /> */}
-              <Route path="subscription" element={<ModulePlaceholder title="Plan & Billing" />} />
+              {/* <Route path="subscription" element={<ModulePlaceholder title="Plan & Billing" />} /> */}
               <Route path="kds" element={<KitchenKdsPage />} />
               <Route path="inventory" element={<InventoryBomPage />} />
               <Route path="reports" element={<ReportsPage />} />
