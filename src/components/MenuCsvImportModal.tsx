@@ -271,11 +271,13 @@ export const MenuCsvImportModal: React.FC<MenuCsvImportModalProps> = ({
         name: row.name,
         description: row.description || null,
         base_price: row.price,
+        price: row.price,
         is_veg: row.is_veg,
         is_available: row.is_available,
         image_url: row.image_url || null,
       }));
 
+      
       const { error: itemErr } = await supabase.from('menu_items').insert(payload);
       if (itemErr) {
         throw new Error(itemErr.message);
