@@ -64,12 +64,19 @@ const NAV_ITEMS: NavItem[] = [
     icon: Store,
     allowedRoles: ALL_ADMIN_ROLES,
   },
+  // {
+  //   label: 'Delivery & Zones',
+  //   to: '/admin/settings',
+  //   icon: MapPin,
+  //   allowedRoles: ALL_ADMIN_ROLES,
+  // },
   {
-    label: 'Delivery & Zones',
-    to: '/admin/settings',
+   label: 'Delivery & Zones',
+    to: '/admin/profile#delivery-zones',
     icon: MapPin,
     allowedRoles: ALL_ADMIN_ROLES,
   },
+
   {
     label: 'Menu Builder',
     to: '/admin/menu',
@@ -462,14 +469,16 @@ export const AdminLayout: React.FC = () => {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                      isActive
-                        ? 'bg-orange-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`
-                  }
+                   onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (item.to === '/admin/profile#delivery-zones') {
+                      setTimeout(() => {
+                        document
+                          .getElementById('delivery-zones')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 150);
+                    }
+                  }}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   {item.label}
