@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet as RouterOutlet, useNavigate } from 'react-router-dom';
 import {
   UtensilsCrossed,
+  LayoutDashboard,
   Store,
   MapPin,
   BookOpen,
@@ -32,12 +33,14 @@ import { useTenant } from '@/context/TenantContext';
 import { supabase } from '@/lib/supabase';
 import type { OrgRole } from '@/types/database';
 
+
 interface NavItem {
   label: string;
   to: string;
   icon: React.ComponentType<{ className?: string }>;
-  allowedRoles: OrgRole[];
+  allowedRoles: OrgRole[];  
 }
+
 
 const ALL_ADMIN_ROLES: OrgRole[] = [
   'super_admin',
@@ -47,6 +50,14 @@ const ALL_ADMIN_ROLES: OrgRole[] = [
 ];
 
 const NAV_ITEMS: NavItem[] = [
+
+  {
+  label: 'Dashboard',
+  to: '/admin/dashboard',
+  icon: LayoutDashboard,
+  allowedRoles: ALL_ADMIN_ROLES,
+},
+
   {
     label: 'Restaurant Profile',
     to: '/admin/profile',
@@ -131,6 +142,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Crown,
     allowedRoles: ['super_admin', 'hq_owner'],
   },
+  
 ];
 
 export const AdminLayout: React.FC = () => {
