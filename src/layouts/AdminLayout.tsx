@@ -456,39 +456,20 @@ export const AdminLayout: React.FC = () => {
 
           {/* Role-Filtered Navigation */}
           <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
-           {visibleNavItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    if (item.to === '/admin/profile#delivery-zones') {
-                      setTimeout(() => {
-                        document
-                          .getElementById('delivery-zones')
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }, 50);
-                    }
-                  }}
-                  className={({ isActive }) => {
-                    const isDeliveryZones = item.to === '/admin/profile#delivery-zones';
-                    const isProfile = item.to === '/admin/profile';
-                    const currentHash =
-                      typeof window !== 'undefined' ? window.location.hash : '';
-                    const active = isDeliveryZones
-                      ? currentHash === '#delivery-zones'
-                      : isProfile
-                        ? isActive && currentHash !== '#delivery-zones'
-                        : isActive;
-
-                    return `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                      active
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                      isActive
                         ? 'bg-orange-600 text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`;
-                  }}
+                    }`
+                  }
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   {item.label}
@@ -505,9 +486,7 @@ export const AdminLayout: React.FC = () => {
                   )}
                 </NavLink>
               );
-            })
-            
-            })
+            })}
 
             {isSuperAdmin && (
               <NavLink
