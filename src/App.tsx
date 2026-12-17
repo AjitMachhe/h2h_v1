@@ -23,6 +23,7 @@ import { StaffPayrollPage } from '@/pages/admin/StaffPayrollPage';
 import { DailyExpensesPage } from '@/pages/admin/DailyExpensesPage';
 import { SubscriptionPage } from '@/pages/admin/SubscriptionPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
+import { LandingPage } from '@/pages/public/LandingPage';
 
 
 
@@ -37,7 +38,8 @@ const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // return <Navigate to="/login" replace />;
+    return <Route path="/" element={<LandingPage />} />
   }
   return <>{children}</>;
 };
@@ -148,7 +150,7 @@ export const App: React.FC = () => {
               <Route path="staff" element={<StaffPayrollPage />} />
               <Route path="expenses" element={<DailyExpensesPage />} />
               <Route path="subscription" element={<SubscriptionPage />} />
-              
+
               {/* <Route index element={<Navigate to="/admin/profile" replace />} />
               <Route path="profile" element={<RestaurantProfilePage />} />
               <Route path="settings" element={<Navigate to="/admin/profile" replace />} />
