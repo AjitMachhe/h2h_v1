@@ -1,3 +1,15 @@
+import { useLocation } from 'react-router-dom';
+const { hash } = useLocation();
+
+useEffect(() => {
+  if (hash === '#delivery-zones') {
+    const el = document.getElementById('delivery-zones');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+}, [hash]);
+
 import React, { useEffect, useState } from 'react';
 import {
   Save,
@@ -1084,6 +1096,9 @@ export const RestaurantProfilePage: React.FC = () => {
       {/* ===================================================================== */}
       {/* SECTION 2: INTERACTIVE DELIVERY ZONE MAP (GATED: GROWTH & ABOVE)      */}
       {/* ===================================================================== */}
+      <section id="delivery-zones" className="scroll-mt-24 ...">
+        
+      </section>
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <MapPin className="h-5 w-5 text-orange-600" />
