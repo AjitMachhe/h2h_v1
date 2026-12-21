@@ -168,10 +168,13 @@ export function evaluateOrganizationPlan(
     }
 
     if (typeof val === 'string') {
-      if (val === 'none') return false;
+      const normalized = val.trim().toLowerCase();
+      if (!normalized || normalized === 'none' || normalized === 'false' || normalized === 'disabled') {
+        return false;
+      }
       if (!minLevel) return true;
-      const currentRank = TIER_RANK[val] ?? 0;
-      const requiredRank = TIER_RANK[minLevel] ?? 1;
+      const currentRank = TIER_RANK[normalized] ?? 0;
+      const requiredRank = TIER_RANK[minLevel.toLowerCase()] ?? 1;
       return currentRank >= requiredRank;
     }
 
