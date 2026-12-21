@@ -148,25 +148,6 @@ export const App: React.FC = () => {
               <Route path="staff" element={<StaffPayrollPage />} />
               <Route path="expenses" element={<DailyExpensesPage />} />
               <Route path="subscription" element={<SubscriptionPage />} />
-              
-              {/* <Route index element={<Navigate to="/admin/profile" replace />} />
-              <Route path="profile" element={<RestaurantProfilePage />} />
-              <Route path="settings" element={<Navigate to="/admin/profile" replace />} />
-              <Route path="menu" element={<MenuManagerPage />} />
-              <Route path="orders" element={<LiveOrdersPage />} />
-              <Route path="pos" element={<PosBillingPage />} />
-              <Route path="customers" element={<CustomersCrmPage />} />
-              <Route path="offers" element={<CouponsPage />} />
-              <Route path="marketing" element={<Navigate to="/admin/offers" replace />} />
-              <Route path="qr" element={<QrGeneratorPage />} />
-              <Route path="kds" element={<KitchenKdsPage />} />
-              <Route path="inventory" element={<InventoryBomPage />} />
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="staff" element={<StaffPayrollPage />} />
-              <Route path="expenses" element={<DailyExpensesPage />} />
-              <Route path="subscription" element={<SubscriptionPage />} />
-              <Route index element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="dashboard" element={<DashboardPage />} /> */}
             </Route>
 
             <Route path="*" element={<Navigate to="/login" replace />} />
