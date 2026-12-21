@@ -32,15 +32,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadMemberships = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('organization_members')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: true });
+    try {
+      const { data, error } = await supabase
+        .from('organization_members')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true });
 
-    if (!error && data) {
-      setMemberships(data as OrganizationMember[]);
-    } else {
+      if (!error && data) {
+        setMemberships(data as OrganizationMember[]);
+      } else {
+        if (error) console.error('loadMemberships error:', error);
+        setMemberships([]);
+      }
+    } catch (err) {
+      console.error('loadMemberships exception:', err);
       setMemberships([]);
     }
   };
@@ -48,26 +54,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let isMounted = true;
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!isMounted) return;
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) {
-        await loadMemberships(data.session.user.id);
+    const initAuth = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!isMounted) return;
+        if (error) {
+          console.error('Auth getSession error:', error);
+          setSession(null);
+          setUser(null);
+          setMemberships([]);
+          return;
+        }
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        if (data.session?.user) {
+          await loadMemberships(data.session.user.id);
+        } else {
+          setMemberships([]);
+        }
+      } catch (err) {
+        console.error('Auth initialization failed:', err);
+        if (isMounted) {
+          setSession(null);
+          setUser(null);
+          setMemberships([]);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      if (isMounted) setLoading(false);
-    });
+    };
+
+    initAuth();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+      if (!isMounted) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
-        loadMemberships(nextSession.user.id);
+        await loadMemberships(nextSession.user.id);
       } else {
         setMemberships([]);
       }
+      if (isMounted) setLoading(false);
     });
 
     return () => {
