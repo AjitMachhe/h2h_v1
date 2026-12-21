@@ -2109,6 +2109,7 @@ export const PublicStorefrontPage: React.FC = () => {
         organizationId={org.id}
         brandName={org.brand_name}
         outletSlug={outlet.slug}
+        restaurantPhone={outlet.phone || '7262944998'}
         initialPhone={customerPhone}
         onWalletLoaded={(w) => {
           if (w.found) {
