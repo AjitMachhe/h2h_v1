@@ -25,9 +25,6 @@ import { SubscriptionPage } from '@/pages/admin/SubscriptionPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
 import { LandingPage } from '@/pages/public/LandingPage';
 
-
-
-
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
   if (loading) {
@@ -76,15 +73,6 @@ const ProtectedSuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ chi
   return <>{children}</>;
 };
 
-const ModulePlaceholder: React.FC<{ title: string }> = ({ title }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-2xs">
-    <h1 className="text-xl font-bold text-slate-900">{title}</h1>
-    <p className="mt-1 text-sm text-slate-500">
-      Queued for upcoming build phase.
-    </p>
-  </div>
-);
-
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -105,7 +93,8 @@ export const App: React.FC = () => {
       <AuthProvider>
         <TenantProvider>
           <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            {/* Public Landing Page */}
+            <Route path="/" element={<LandingPage />} />
 
             {/* Restaurant Owner & Staff Login / Onboarding */}
             <Route path="/login" element={<AuthPage initialMode="login" />} />
@@ -132,7 +121,8 @@ export const App: React.FC = () => {
                   <AdminLayout />
                 </ProtectedAdminRoute>
               }
-            ><Route index element={<Navigate to="/admin/dashboard" replace />} />
+            >
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="profile" element={<RestaurantProfilePage />} />
               <Route path="settings" element={<Navigate to="/admin/profile" replace />} />
@@ -151,7 +141,8 @@ export const App: React.FC = () => {
               <Route path="subscription" element={<SubscriptionPage />} />
             </Route>
 
-            <Route path="/" element={<LandingPage />} />
+            {/* Catch-all: redirect unknown paths to Landing Page */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </TenantProvider>
       </AuthProvider>
