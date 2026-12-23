@@ -273,10 +273,7 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* How It Works */}
-      <section
-        id="how-it-works"
-        className="border-y border-slate-200 bg-white py-16"
-      >
+      <section id="how-it-works" className="border-y border-slate-200 bg-white py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center">
             <div className="text-xs font-bold uppercase tracking-wider text-orange-600">
@@ -447,3 +444,5 @@ export const LandingPage: React.FC = () => {
     </div>
   );
 };
+
+export default LandingPage;
