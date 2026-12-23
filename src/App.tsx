@@ -24,6 +24,8 @@ import { DailyExpensesPage } from '@/pages/admin/DailyExpensesPage';
 import { SubscriptionPage } from '@/pages/admin/SubscriptionPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
 import { LandingPage } from '@/pages/public/LandingPage';
+import { WalkthroughPage } from '@/pages/public/WalkthroughPage';
+
 
 const ProtectedAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -143,6 +145,7 @@ export const App: React.FC = () => {
 
             {/* Catch-all: redirect unknown paths to Landing Page */}
             <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/walkthrough" element={<WalkthroughPage />} />
           </Routes>
         </TenantProvider>
       </AuthProvider>
