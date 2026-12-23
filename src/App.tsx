@@ -23,6 +23,7 @@ import { StaffPayrollPage } from '@/pages/admin/StaffPayrollPage';
 import { DailyExpensesPage } from '@/pages/admin/DailyExpensesPage';
 import { SubscriptionPage } from '@/pages/admin/SubscriptionPage';
 import { DashboardPage } from '@/pages/admin/DashboardPage';
+import { LandingPage } from '@/pages/public/LandingPage';
 
 
 
@@ -150,7 +151,7 @@ export const App: React.FC = () => {
               <Route path="subscription" element={<SubscriptionPage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            <Route path="/" element={<LandingPage />} />
           </Routes>
         </TenantProvider>
       </AuthProvider>

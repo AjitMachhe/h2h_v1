@@ -321,9 +321,11 @@ export const CustomerWalletModal: React.FC<CustomerWalletModalProps> = ({
   // wa.me click-to-send fallback OTP links (until official WhatsApp Business API is connected)
   const targetWaPhone = normalizeIndianPhone(restaurantPhone);
   const customerWaPhone = normalizeIndianPhone(phoneInput);
-  const otpMessageText = devOtpHint
-    ? `Your ${brandName} login OTP is: ${devOtpHint}. Valid for 10 minutes.`
-    : `Hi ${brandName}, please send my login OTP for +91 ${phoneInput}.`;
+  const otpMessageText = `Hi ${brandName}, please send my login OTP for +91 ${phoneInput}.`;
+  
+  // const otpMessageText = devOtpHint
+  //   ? `Your ${brandName} login OTP is: ${devOtpHint}. Valid for 10 minutes.`
+  //   : `Hi ${brandName}, please send my login OTP for +91 ${phoneInput}.`;
   const waSendToCustomerHref = `https://wa.me/${customerWaPhone}?text=${encodeURIComponent(otpMessageText)}`;
   const waMessageRestaurantHref = `https://wa.me/${targetWaPhone}?text=${encodeURIComponent(otpMessageText)}`;
 
